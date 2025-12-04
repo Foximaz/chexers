@@ -5,6 +5,11 @@
 :- use_module(library(http/json)).
 :- use_module(library(http/http_cors)).
 
+% === utils ==
+
+list_sum([], Sum, Sum).
+list_sum([X|L], Acc, Sum) :- Acc_new is Acc + X, list_sum(L, Acc_new, Sum).
+
 % === hex ===
 
 hexagon_side(40).
@@ -99,7 +104,9 @@ update_color(Color) :-
 :- dynamic piece/5. % piece(State_id, X_grid, Y_grid, Type, Color)
 
 %ii
-init_piceces(R, N) :- init_piceces(R, N, N).
+init_piceces(R, N_rows) :-
+    N is R - N_rows,
+    init_piceces(R, N, N).
 
 %iii
 init_piceces(R, C, N) :- 
@@ -351,8 +358,7 @@ get_all_possible_moves(State_id, AllMoves) :-
     (
         moves_cached(State_id, AllMoves)
         ->  true
-        ;
-            compute_all_possible_moves(State_id, AllMoves),
+        ;   compute_all_possible_moves(State_id, AllMoves),
             assertz(moves_cached(State_id, AllMoves))
     ).
 
@@ -428,12 +434,56 @@ make_move(State_id, X, Y, X_move, Y_move) :-
     ;   assert(turn(State_id_new, OtherColor))
     ).
 
+% == bot opponent ==
+
+:- dynamic bot_color/1. % bot_color(Color)
+:- dynamic score_cached/2. % score_cached(State_id, Score)
+
+%iiii*
+score_piece(R, Y, white, base, PieceScore) :-
+    PieceScore is R + R + Y.
+
+score_piece(R, Y, black, base, PieceScore) :-
+    PieceScore is Y - R - R.
+
+score_piece(R, _, white, queen, PieceScore) :-
+    PieceScore is 4 * R.
+
+score_piece(R, _, black, queen, PieceScore) :-
+    PieceScore is - 4 * R.
+
+%i*
+compute_score(State_id, Score) :-
+    radius(R),
+    findall(
+        PieceScore,
+        (   piece(State_id, _, Y, Color, Type),
+            score_piece(R, Y, Color, Type, PieceScore)
+        ),
+        PieceScores
+    ),
+    list_sum(PieceScores, 0, Score).
+
+%io
+state_score(State_id, Score) :-
+    (
+        score_cached(State_id, Score)
+        ->  true
+        ;   compute_score(State_id, Score),
+            assertz(score_cached(State_id, Score))
+    ).
+
+% == init game ==
+
 radius(4).
+piece_rows(2).
+
 initialize_game :-
     radius(R),
+    piece_rows(Rows),
     init_board(R),
     retractall(piece(_, _, _, _, _)),
-    init_piceces(R, 2),
+    init_piceces(R, Rows),
     retractall(current_state_id(_)),
     assertz(current_state_id(0)),
     retractall(turn(_, _)),
