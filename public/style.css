@@ -91,3 +91,36 @@ button:hover {
     background-color: black;
     border: 2px solid #fff;
 }
+
+.piece.queen::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    transform: translate(-50%, 100%);
+    width: 30px;
+    height: 15px;
+    z-index: 2;
+    pointer-events: none;
+    background: currentColor;
+    
+    clip-path: polygon(
+        0% 0%,
+        0% 100%,
+        100% 100%,
+        100% 0%,
+        75% 50%,
+        50% 0%,
+        25% 50%,
+        0% 0%
+    );
+}
+
+.piece.white.queen::after {
+    background: #333;
+    box-shadow: 0 0 2px white;
+}
+
+.piece.black.queen::after {
+    background: #ffffff;
+    box-shadow: 0 0 2px black;
+}

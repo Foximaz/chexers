@@ -57,12 +57,15 @@ class GameClient {
         if (oldPiece) oldPiece.remove();
         
         const piece = document.createElement('div');
+        piece.id = `piece-${x_grid},${y_grid}`;
         piece.className = `piece ${color}`;
         piece.x_grid = `piece-${x_grid}`;
         piece.y_grid = `piece-${y_grid}`;
-        // piece.type = `piece-${type}`;
-        piece.id = `piece-${x_grid},${y_grid}`;
         
+        if (type === 'queen') {
+            piece.classList.add('queen');
+        }
+
         piece.addEventListener('click', (e) => {
             e.stopPropagation();
             this.selectPiece(x_grid, y_grid);
