@@ -24,6 +24,7 @@ class GameClient {
 
     setupEventListeners() {
         document.getElementById('reset').addEventListener('click', () => this.resetGame());
+        document.getElementById('automove').addEventListener('click', () => this.botMove());
     }
 
     createBoard() {
@@ -76,7 +77,7 @@ class GameClient {
         
         this.updatePiecePosition(piece, x_grid, y_grid);
         board.appendChild(piece);
-        this.pieces[`piece-${x_grid},${y_grid}`] = { x_grid, y_grid, color };
+        this.pieces[`piece-${x_grid},${y_grid}`] = { x_grid, y_grid };
     }
 
     selectPiece(x_grid, y_grid) {
@@ -123,6 +124,7 @@ class GameClient {
 
     async updateGameState() {
         const state = await this.fetchGameState();
+        this.clearHighlightedMoves();
         if (state) {
             this.updateDisplay(state);
         }
@@ -140,7 +142,6 @@ class GameClient {
         });
         this.pieces = {};
 
-        console.log('state pieces:', state.pieces); // debug
         if (state.pieces) {
             state.pieces.forEach(pieceData => {
                 this.createPiece(pieceData.x, pieceData.y, pieceData.color, pieceData.type);
@@ -161,6 +162,12 @@ class GameClient {
         const state = await response.json();
         this.updateDisplay(state);
         this.clearSelection();
+    }
+
+    async botMove() {
+        const response = await fetch('/api/bot_move', { method: 'POST' });
+        const state = await response.json();
+        this.updateDisplay(state);
     }
 
     async onHexagonClick(x_to, y_to) {

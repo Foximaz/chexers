@@ -94,14 +94,14 @@ color(black).
 
 %i
 update_color(Color) :-
-    color(OtherColor),
-    dif(Color, OtherColor),
+    color(Color_other),
+    dif(Color, Color_other),
     retractall(turn(Color)),
-    assertz(turn(OtherColor)).
+    assertz(turn(Color_other)).
 
 % === piece ===
 
-:- dynamic piece/5. % piece(State_id, X_grid, Y_grid, Type, Color)
+:- dynamic piece/5. % piece(State_id, X_grid, Y_grid, Color, Type)
 
 %ii
 init_piceces(R, N_rows) :-
@@ -168,13 +168,13 @@ half_adjacent_unsafe(X1, Y1, black, X2, Y2) :-
     Y2 is Y1 - 1.
 
 %iii*
-update_piece_type(_, _, queen, queen).
+update_piece_type(_, _, queen, queen) :- !.
 update_piece_type(white, R_max, _, queen) :- 
     radius(R),
-    R_max is R-1.
+    R_max is R-1, !.
 update_piece_type(black, R_neg, _, queen) :-
     radius(R),
-    R_neg is 1-R.
+    R_neg is 1-R, !.
 update_piece_type(_, _, _, base).
 
 % == game state ==
@@ -187,12 +187,12 @@ update_piece_type(_, _, _, base).
 update_max_state_id(State_id_new) :-
     max_state_id(Max_state_id),
     State_id_new is Max_state_id + 1,
-    retract(max_state_id(Max_state_id)),
+    retractall(max_state_id(Max_state_id)),
     assertz(max_state_id(State_id_new)).
 
 %i
 update_current_state_id(State_id_new) :-
-    retract(current_state_id(_)),
+    retractall(current_state_id(_)),
     assertz(current_state_id(State_id_new)).
 
 %io
@@ -207,10 +207,8 @@ game_state(State_id, State) :-
         piece(State_id, X, Y, Color, Type),
         Pieces
     ),
-    board_positions(Board),
     State = state{
-        pieces: Pieces,
-        board: Board
+        pieces: Pieces
     }.
 
 %ii
@@ -237,14 +235,14 @@ copy_game_state(State_id_src, State_id_dst) :-
 copy_game_state(_, _).
 
 %iiiiiii**
-attack_move(State_id, X, Y, X_adj, Y_adj, OtherColor, base, X_move, Y_move) :-
-    piece(State_id, X_adj, Y_adj, OtherColor, _),
+attack_move(State_id, X, Y, X_adj, Y_adj, Color_other, base, X_move, Y_move) :-
+    piece(State_id, X_adj, Y_adj, Color_other, _),
     over(X, Y, X_adj, Y_adj, X_next, Y_next),
     \+ piece(State_id, X_next, Y_next, _, _),
     X_next = X_move, Y_next = Y_move.
 
-attack_move(State_id, X, Y, X_adj, Y_adj, OtherColor, queen, X_move, Y_move) :-
-    next_piece(State_id, X, Y, X_adj, Y_adj, OtherColor, X_prev, Y_prev, X_piece, Y_piece),
+attack_move(State_id, X, Y, X_adj, Y_adj, Color_other, queen, X_move, Y_move) :-
+    next_piece(State_id, X, Y, X_adj, Y_adj, Color_other, X_prev, Y_prev, X_piece, Y_piece),
     over(X_prev, Y_prev, X_piece, Y_piece, X_next, Y_next),
     next_free(State_id, X_piece, Y_piece, X_next, Y_next, X_move, Y_move).
 
@@ -257,7 +255,7 @@ non_attack_move(State_id, X, Y, X_adj, Y_adj, _, queen, X_move, Y_move) :-
     next_free(State_id, X, Y, X_adj, Y_adj, X_move, Y_move).
 
 %iiiiio
-find_attack_moves(State_id, X, Y, Type, OtherColor, Moves) :-
+find_attack_moves(State_id, X, Y, Type, Color_other, Moves) :-
     findall(
         adj(X_adj, Y_adj),
         adjacent(X, Y, X_adj, Y_adj),
@@ -270,7 +268,7 @@ find_attack_moves(State_id, X, Y, Type, OtherColor, Moves) :-
         },
         (
             member(adj(X_adj, Y_adj), Adjacents),
-            attack_move(State_id, X, Y, X_adj, Y_adj, OtherColor, Type, X_move, Y_move)
+            attack_move(State_id, X, Y, X_adj, Y_adj, Color_other, Type, X_move, Y_move)
         ),
         Moves
     ).
@@ -296,13 +294,12 @@ find_normal_moves(State_id, X, Y, Type, Color, Moves) :-
 
 :- dynamic possible_moves_cached/2. % possible_moves_cached(State_id, All_moves)
 :- dynamic move_cached/6. % move_cached(State_id, X, Y, X_move, Y_move, State_id_new)
-% :- dynamic move_node/2.  % move_node(State_id, State_id_parent, Move)
 
 %io
 compute_all_possible_moves(State_id, All_moves) :-
     turn(State_id, Color),
-    color(OtherColor),
-    dif(Color, OtherColor),
+    color(Color_other),
+    dif(Color, Color_other),
     findall(
         pos{
             x: X,
@@ -330,7 +327,7 @@ compute_all_possible_moves(State_id, All_moves) :-
                 },
                 Pieces
             ),
-            find_attack_moves(State_id, X, Y, Type, OtherColor, Moves),
+            find_attack_moves(State_id, X, Y, Type, Color_other, Moves),
             Moves = [_|_]
         ),
         Attack_moves_list 
@@ -390,14 +387,14 @@ get_possible_moves(State_id, X, Y, Moves, MoveType) :-
     ).
 
 %iiiiiii**
-find_captured_piece(State_id, X, Y, X_move, Y_move, base, OtherColor, X_cap, Y_cap) :-
+find_captured_piece(State_id, X, Y, X_move, Y_move, base, Color_other, X_cap, Y_cap) :-
     adjacent(X, Y, X_cap, Y_cap),
-    piece(State_id, X_cap, Y_cap, OtherColor, _),
+    piece(State_id, X_cap, Y_cap, Color_other, _),
     over(X, Y, X_cap, Y_cap, X_move, Y_move).
 
-find_captured_piece(State_id, X, Y, X_move, Y_move, queen, OtherColor, X_cap, Y_cap) :-
+find_captured_piece(State_id, X, Y, X_move, Y_move, queen, Color_other, X_cap, Y_cap) :-
     adjacent(X, Y, X_adj, Y_adj),
-    next_piece(State_id, X, Y, X_adj, Y_adj, OtherColor, X_prev, Y_prev, X_cap, Y_cap),
+    next_piece(State_id, X, Y, X_adj, Y_adj, Color_other, X_prev, Y_prev, X_cap, Y_cap),
     over(X_prev, Y_prev, X_cap, Y_cap, X_over, Y_over),
     (   X_over = X_move, Y_over = Y_move
     ;   next_free(State_id, X_cap, Y_cap, X_over, Y_over, X_move, Y_move)).
@@ -424,24 +421,25 @@ compute_move(State_id, X, Y, X_move, Y_move, State_id_new) :-
         Moves
     ),
     piece(State_id, X, Y, Color, Type),
-    color(OtherColor),
-    dif(Color, OtherColor),
+    color(Color_other),
+    dif(Color, Color_other),
     update_max_state_id(State_id_new),
     copy_game_state(State_id, State_id_new),
-    retract(piece(State_id_new, X, Y, _, _)),
+    retractall(piece(State_id_new, X, Y, _, _)),
     update_piece_type(Color, Y_move, Type, Type_new),
     assert(piece(State_id_new, X_move, Y_move, Color, Type_new)),
     (   MoveType = attack
-    ->  find_captured_piece(State_id, X, Y, X_move, Y_move, Type, OtherColor, X_cap, Y_cap),
-        retract(piece(State_id_new, X_cap, Y_cap, OtherColor, _)),
-        (   find_attack_moves(State_id_new, X_move, Y_move, Type, OtherColor, Nextattack_moves),
-            Nextattack_moves = [_|_]
+    ->  find_captured_piece(State_id, X, Y, X_move, Y_move, Type, Color_other, X_cap, Y_cap),
+        retractall(piece(State_id_new, X_cap, Y_cap, Color_other, _)),
+        (   find_attack_moves(State_id_new, X_move, Y_move, Type_new, Color_other, Attack_moves_new),
+            Attack_moves_new = [_|_]
         ->  assert(turn(State_id_new, Color))
-        ;   assert(turn(State_id_new, OtherColor))
+        ;   assert(turn(State_id_new, Color_other))
         )
-    ;   assert(turn(State_id_new, OtherColor))
+    ;   assert(turn(State_id_new, Color_other))
     ).
 
+%iiiii*
 make_move(State_id, X, Y, X_move, Y_move, State_id_new) :-
     (
         move_cached(State_id, X, Y, X_move, Y_move, State_id_new)
@@ -452,31 +450,26 @@ make_move(State_id, X, Y, X_move, Y_move, State_id_new) :-
 
 % == bot opponent ==
 
-:- dynamic bot_color/1. % bot_color(Color)
-:- dynamic score_cached/2. % score_cached(State_id, Score)
-
 %iiii*
 score_piece(R, Y, white, base, PieceScore) :-
-    PieceScore is 3 * R + Y.
+    !, PieceScore is 3 * R + Y.
 
 score_piece(R, Y, black, base, PieceScore) :-
-    PieceScore is Y - 3 * R.
+    !, PieceScore is Y - 3 * R.
 
 score_piece(R, _, white, queen, PieceScore) :-
-    PieceScore is 6 * R.
+    !, PieceScore is 7 * R.
 
 score_piece(R, _, black, queen, PieceScore) :-
-    PieceScore is - 6 * R.
-
-
+    !, PieceScore is - 7 * R.
 
 %i*
 state_score(State_id, Score) :-
-    \+ piece(State_id, _, _, white, _),
+    \+ piece(State_id, _, _, white, _), !,
     Score is -inf.
 
 state_score(State_id, Score) :-
-    \+ piece(State_id, _, _, black, _),
+    \+ piece(State_id, _, _, black, _), !,
     Score is inf.
 
 state_score(State_id, Score) :-
@@ -497,17 +490,11 @@ max_score([], X, X).
 
 max_score([X|XS], Acc, Move) :-
     X = choice{
-        x: _,
-        y: _,
-        x_move: _,
-        y_move: _,
+        state_id: _,
         score: Score
     },
     Acc = choice{
-        x: _,
-        y: _,
-        x_move: _,
-        y_move: _,
+        state_id: _,
         score: Score_acc
     },
     (   Score >= Score_acc
@@ -522,17 +509,11 @@ min_score( [], X, X).
 
 min_score([X|XS], Acc, Move) :-
     X = choice{
-        x: _,
-        y: _,
-        x_move: _,
-        y_move: _,
+        state_id: _,
         score: Score
     },
     Acc = choice{
-        x: _,
-        y: _,
-        x_move: _,
-        y_move: _,
+        state_id: _,
         score: Score_acc
     },
     (   Score =< Score_acc
@@ -540,25 +521,24 @@ min_score([X|XS], Acc, Move) :-
     ;   min_score(XS, Acc, Move)
     ).
 
-bot_choose_move(State_id, Depth, Color, X, Y, X_move, Y_move, State_id_new) :-
-    bot_choose_move(State_id, Depth, Color, _, X, Y, X_move, Y_move, State_id_new).
+%iii*
+bot_choose_move(State_id, Depth, Color, State_id_new) :-
+    bot_choose_move(State_id, Depth, Color, _, State_id_new).
 
-bot_choose_move(State_id, Depth, _, Score, X, Y, X, Y, State_id) :-
+%iii**
+bot_choose_move(State_id, Depth, _, Score, State_id) :-
     state_score(State_id, Score),
-    (   Depth = 0
-    ;   Score = inf
-    ;   Score = -inf).
+    (   Depth = 0, !
+    ;   Score = inf, !
+    ;   Score = -inf, !).
 
-bot_choose_move(State_id, Depth, Color, Score, X, Y, X_move, Y_move, State_id_new) :-
+bot_choose_move(State_id, Depth, Color, Score, State_id_new) :-
     Depth > 0,
     Depth_next is Depth - 1,
     get_all_possible_moves(State_id, All_moves),
     findall(
         choice{
-            x: X_choice,
-            y: Y_choice,
-            x_move: X_move_choice,
-            y_move: Y_move_choice,
+            state_id: State_id_choice,
             score: Score_choice
         },
         (
@@ -580,41 +560,40 @@ bot_choose_move(State_id, Depth, Color, Score, X, Y, X_move, Y_move, State_id_ne
                 },
                 Moves
             ),
-            make_move(State_id, X_choice, Y_choice, X_move_choice, Y_move_choice, State_id_new),
-            turn(State_id_new, Color_new),
+            make_move(State_id, X_choice, Y_choice, X_move_choice, Y_move_choice, State_id_choice),
+            turn(State_id_choice, Color_new),
             (   Color = Color_new
             ->  Depth_new = Depth
             ;   Depth_new = Depth_next),
-            bot_choose_move(State_id_new, Depth_new, Color_new, Score_choice, _, _, _, _, _)
+            bot_choose_move(State_id_choice, Depth_new, Color_new, Score_choice, _)
         ),
         Choices
     ),
+    Choices = [_|_], !,
     (   Color = white
     ->  max_score(Choices, Choice)
     ;   min_score(Choices, Choice)),
     Choice = choice{
-        x: X,
-        y: Y,
-        x_move: X_move,
-        y_move: Y_move,
+        state_id: State_id_new,
         score: Score
-    }, !.
+    }.
 
-bot_move :-
+bot_choose_move(State_id, _, white, -inf, State_id).
+bot_choose_move(State_id, _, black, +inf, State_id).
+
+%*
+bot_move(State_id_new) :-
     current_state_id(State_id),
     turn(State_id, Color),
     bot_depth(Depth),
-    bot_choose_move(State_id, Depth, Color, X, Y, X_move, Y_move, State_id_new),
-    make_move(State_id, X, Y, X_move, Y_move, State_id_new),
+    bot_choose_move(State_id, Depth, Color, State_id_new),
     update_current_state_id(State_id_new).
-    % update js
 
 % == init game ==
 
 radius(4).
 piece_rows(2).
-bot_depth(2).
-% bot_color(black).
+bot_depth(4).
 
 initialize_game :-
     radius(R),
@@ -640,6 +619,7 @@ initialize_game :-
 :- http_handler('/api/reset', reset_game, [method(post)]).
 :- http_handler('/api/possible_moves', get_possible_moves_handler, [method(get)]).
 :- http_handler('/api/move', move_piece_handler, [method(post)]).
+:- http_handler('/api/bot_move', bot_move_handler, [method(post)]).
 
 get_game_state(_Request) :-
     current_state_id(State_id),
@@ -662,8 +642,6 @@ get_config(_Request) :-
 
 get_possible_moves_handler(Request) :-
     current_state_id(State_id),
-    turn(State_id, Color),
-    \+ bot_color(Color),
     member(search(Search), Request),
     member(x_grid=XAtom, Search), 
     member(y_grid=YAtom, Search),
@@ -676,8 +654,8 @@ get_possible_moves_handler(_Request) :-
 
 move_piece_handler(Request) :-
     current_state_id(State_id),
-    turn(State_id, Color),
-    \+ bot_color(Color),
+    piece(State_id, _, _, white, _),
+    piece(State_id, _, _, black, _),
     http_read_json_dict(Request, Data),
     X = Data.get(x),
     Y = Data.get(y),
@@ -694,6 +672,18 @@ move_piece_handler(_Request) :-
 
 reset_game(_Request) :- 
     initialize_game,
+    current_state_id(State_id),
+    game_state(State_id, State),
+    reply_json_dict(State).
+
+bot_move_handler(_Request) :-
+    current_state_id(State_id),
+    piece(State_id, _, _, white, _),
+    piece(State_id, _, _, black, _),
+    bot_move(State_id_new),
+    game_state(State_id_new, State),
+    reply_json_dict(State).
+bot_move_handler(_Request) :-
     current_state_id(State_id),
     game_state(State_id, State),
     reply_json_dict(State).
