@@ -455,10 +455,10 @@ score_piece(R, Y, black, base, PieceScore) :-
     !, PieceScore is Y - 3 * R.
 
 score_piece(R, _, white, queen, PieceScore) :-
-    !, PieceScore is 7 * R.
+    !, PieceScore is 8 * R.
 
 score_piece(R, _, black, queen, PieceScore) :-
-    !, PieceScore is - 7 * R.
+    !, PieceScore is - 8 * R.
 
 %i*
 state_score(State_id, Score) :-
@@ -579,8 +579,8 @@ bot_choose_move(State_id, Depth, Color, Score, State_id_new) :-
         score: Score
     }.
 
-bot_choose_move(State_id, _, white, -inf, State_id).
-bot_choose_move(State_id, _, black, +inf, State_id).
+bot_choose_move(State_id, _, white, 0, State_id).
+bot_choose_move(State_id, _, black, 0, State_id).
 
 %o
 bot_move(State_id_new) :-

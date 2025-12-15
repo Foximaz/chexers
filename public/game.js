@@ -165,9 +165,26 @@ class GameClient {
     }
 
     async botMove() {
-        const response = await fetch('/api/bot_move', { method: 'POST' });
-        const state = await response.json();
-        this.updateDisplay(state);
+        const button = document.getElementById('automove');
+        const resetButton = document.getElementById('reset');
+        
+        button.disabled = true;
+        resetButton.disabled = true;
+        button.classList.add('disabled');
+        resetButton.classList.add('disabled');
+        
+        try {
+            const response = await fetch('/api/bot_move', { method: 'POST' });
+            const state = await response.json();
+            this.updateDisplay(state);
+        } catch (error) {
+            console.error('Error:', error);
+        } finally {
+            button.disabled = false;
+            resetButton.disabled = false;
+            button.classList.remove('disabled');
+            resetButton.classList.remove('disabled');
+        }
     }
 
     async onHexagonClick(x_to, y_to) {
