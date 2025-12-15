@@ -361,8 +361,7 @@ compute_all_possible_moves(State_id, All_moves) :-
 %io
 get_all_possible_moves(State_id, All_moves) :-
     (
-        possible_moves_cached(State_id, All_moves)
-        ->  true
+        possible_moves_cached(State_id, All_moves), !
         ;   compute_all_possible_moves(State_id, All_moves),
             assertz(possible_moves_cached(State_id, All_moves))
     ).
@@ -380,8 +379,7 @@ get_possible_moves(State_id, X, Y, Moves, MoveType) :-
                 type: MoveType
             },
             All_moves
-        )
-    ->  true
+        ), !
     ;   Moves = [], 
         MoveType = none
     ).
@@ -442,8 +440,7 @@ compute_move(State_id, X, Y, X_move, Y_move, State_id_new) :-
 %iiiii*
 make_move(State_id, X, Y, X_move, Y_move, State_id_new) :-
     (
-        move_cached(State_id, X, Y, X_move, Y_move, State_id_new)
-        ->  true
+        move_cached(State_id, X, Y, X_move, Y_move, State_id_new), !
         ;   compute_move(State_id, X, Y, X_move, Y_move, State_id_new),
             assertz(move_cached(State_id, X, Y, X_move, Y_move, State_id_new))
     ).
@@ -483,9 +480,11 @@ state_score(State_id, Score) :-
     ),
     list_sum(PieceScores, 0, Score).
 
+%i*
 max_score([], []).
 max_score([X|XS], Move) :- max_score(XS, X, Move).
 
+%ii*
 max_score([], X, X).
 
 max_score([X|XS], Acc, Move) :-
@@ -502,10 +501,12 @@ max_score([X|XS], Acc, Move) :-
     ;   max_score(XS, Acc, Move)
     ).
 
+%i*
 min_score([], []).
 min_score([X|XS], Move) :- min_score(XS, X, Move).
 
-min_score( [], X, X).
+%ii*
+min_score([], X, X).
 
 min_score([X|XS], Acc, Move) :-
     X = choice{
@@ -581,13 +582,23 @@ bot_choose_move(State_id, Depth, Color, Score, State_id_new) :-
 bot_choose_move(State_id, _, white, -inf, State_id).
 bot_choose_move(State_id, _, black, +inf, State_id).
 
-%*
+%o
 bot_move(State_id_new) :-
     current_state_id(State_id),
     turn(State_id, Color),
     bot_depth(Depth),
     bot_choose_move(State_id, Depth, Color, State_id_new),
+    cut_branches(State_id, State_id_new),
     update_current_state_id(State_id_new).
+
+cut_branches(State_id, State_id_new) :-
+    retractall(possible_moves_cached(State_id, _)),
+    move_cached(State_id, X, Y, X_move, Y_move, State_id_next),
+    dif(State_id_new, State_id_next),
+    cut_branches(State_id_next, 'all'),
+    retractall(move_cached(State_id, X, Y, X_move, Y_move, State_id_next)),
+    fail.
+cut_branches(_, _).
 
 % == init game ==
 
@@ -662,6 +673,7 @@ move_piece_handler(Request) :-
     X_move = Data.get(x_move),
     Y_move = Data.get(y_move),
     make_move(State_id, X, Y, X_move, Y_move, State_id_new),
+    cut_branches(State_id, State_id_new),
     update_current_state_id(State_id_new),
     game_state(State_id_new, State),
     reply_json_dict(State).
